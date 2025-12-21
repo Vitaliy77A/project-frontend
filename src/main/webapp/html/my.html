@@ -7,12 +7,32 @@
     <style>
         table { border-collapse: collapse; margin: 20px; }
         th, td { border: 1px solid black; padding: 5px 10px; }
+
+        .paging-button {
+            margin-right: 5px;
+            cursor: pointer;
+        }
+        .current-page {
+            color: red;
+            font-weight: bold;
+        }
+
     </style>
 </head>
 <body>
 
 <h1>RPG admin panel</h1>
 <h2>Accounts list:</h2>
+
+<div>
+    <label for="count_per_page">Count per page:</label>
+    <select id="count_per_page" onchange="show_list(0)">
+        <option value="3">3</option>
+        <option value="5">5</option>
+        <option value="10">10</option>
+        <option value="20">20</option>
+    </select>
+</div>
 
 <table id="table_1">
     <thead>
@@ -31,14 +51,27 @@
     </tbody>
 </table>
 
+<div id="paging_buttons">Pages:</div>
+
 <script>
 
+    let currentPage = 0;
+    let pageSize = 3;
     $(document).ready(function() {
-        show_list();
+        show_list(0);
     });
 
-    function show_list() {
-        $.get("/rest/players", function(data) {
+    function show_list(page_number) {
+       currentPage = page_number;
+        pageSize = $("#count_per_page").val();
+        if (pageSize == null) {
+            pageSize = 3;
+        }
+
+        $('#table_1 tbody').html('');
+        let url = "/rest/players?pageNumber=" + page_number + "&pageSize=" + pageSize;
+
+        $.get(url, function(data) {
             $.each(data, function(i, item) {
                 $('<tr>').html(
                     '<td>' + item.id + '</td>' +
@@ -51,6 +84,28 @@
                     '<td>' + item.banned + '</td>'
                 ).appendTo('#table_1 tbody');
             });
+        });
+
+        updatePagingButtons();
+    }
+
+    function updatePagingButtons() {
+
+        $.get("/rest/players/count", function(count) {
+            let pagesCount = Math.ceil(count / pageSize);
+            $('#paging_buttons').html('Pages: ');
+            for (let i = 0; i < pagesCount; i++) {
+                let button_tag = "<button>" + (i + 1) + "</button>";
+                let btn = $(button_tag)
+                    .attr('id', "paging_button_" + i)
+                    .attr('onclick', "show_list(" + i + ")")
+                    .css('margin', '2px'); // Трохи відступу
+                if (i === currentPage) {
+                    btn.css('color', 'red').css('font-weight', 'bold');
+                }
+
+                $('#paging_buttons').append(btn);
+            }
         });
     }
 </script>
