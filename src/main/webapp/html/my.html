@@ -5,8 +5,8 @@
     <link href="/css/my.css" rel="stylesheet">
 
     <style>
-        table { border-collapse: collapse; margin: 20px; }
-        th, td { border: 1px solid black; padding: 5px 10px; }
+        table { border-collapse: collapse; margin: 20px 0; }
+        th, td { border: 1px solid black; padding: 5px 10px; text-align: center;}
 
         .paging-button {
             margin-right: 5px;
@@ -17,6 +17,11 @@
             font-weight: bold;
         }
 
+        img {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -45,30 +50,34 @@
         <th>Level</th>
         <th>Birthday</th>
         <th>Banned</th>
+        <th>Edit</th>
+        <th>Delete</th>
     </tr>
     </thead>
     <tbody>
     </tbody>
 </table>
 
-<div id="paging_buttons">Pages:</div>
+<div id="paging_buttons">Pages: </div>
 
 <script>
-
     let currentPage = 0;
     let pageSize = 3;
+
     $(document).ready(function() {
         show_list(0);
     });
 
     function show_list(page_number) {
-       currentPage = page_number;
+
+        if (page_number === null) page_number = currentPage;
+        currentPage = page_number;
+
         pageSize = $("#count_per_page").val();
-        if (pageSize == null) {
-            pageSize = 3;
-        }
+        if (pageSize == null) pageSize = 3;
 
         $('#table_1 tbody').html('');
+
         let url = "/rest/players?pageNumber=" + page_number + "&pageSize=" + pageSize;
 
         $.get(url, function(data) {
@@ -81,7 +90,11 @@
                     '<td>' + item.profession + '</td>' +
                     '<td>' + item.level + '</td>' +
                     '<td>' + new Date(item.birthday).toLocaleDateString() + '</td>' +
-                    '<td>' + item.banned + '</td>'
+                    '<td>' + item.banned + '</td>' +
+                    // Кнопка Edit (з id, щоб потім знайти її)
+                    '<td><img src="/img/edit.png" id="button_edit_' + item.id + '" onclick="edit_account(' + item.id + ')"></td>' +
+                    // Кнопка Delete (з id, щоб ховати її)
+                    '<td><img src="/img/delete.png" id="button_delete_' + item.id + '" onclick="delete_account(' + item.id + ')"></td>'
                 ).appendTo('#table_1 tbody');
             });
         });
@@ -90,23 +103,44 @@
     }
 
     function updatePagingButtons() {
-
         $.get("/rest/players/count", function(count) {
             let pagesCount = Math.ceil(count / pageSize);
             $('#paging_buttons').html('Pages: ');
+
             for (let i = 0; i < pagesCount; i++) {
-                let button_tag = "<button>" + (i + 1) + "</button>";
-                let btn = $(button_tag)
+                let btn = $('<button>' + (i + 1) + '</button>')
                     .attr('id', "paging_button_" + i)
                     .attr('onclick', "show_list(" + i + ")")
-                    .css('margin', '2px'); // Трохи відступу
+                    .addClass('paging-button');
+
                 if (i === currentPage) {
-                    btn.css('color', 'red').css('font-weight', 'bold');
+                    btn.addClass('current-page');
                 }
 
                 $('#paging_buttons').append(btn);
             }
         });
+    }
+
+    function delete_account(id) {
+        let url = "/rest/players/" + id;
+        $.ajax({
+            url: url,
+            type: 'DELETE',
+            success: function () {
+                // Після видалення перезавантажуємо поточну сторінку
+                show_list(currentPage);
+            }
+        });
+    }
+
+    function edit_account(id) {
+
+        $('#button_delete_' + id).hide();
+
+        let editImg = $('#button_edit_' + id);
+        editImg.attr('src', '/img/save.png');
+
     }
 </script>
 
