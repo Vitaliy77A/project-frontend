@@ -1,12 +1,286 @@
 <html>
 <head>
-    <title>RPG</title>
-    <script src=https://code.jquery.com/jquery-3.6.0.min.js></script>
+    <title>RPG Admin Panel</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <link href="/css/my.css" rel="stylesheet">
+
+    <style>
+        table { border-collapse: collapse; margin: 20px 0; }
+        th, td { border: 1px solid black; padding: 5px 10px; text-align: center;}
+        .paging-button { margin-right: 5px; cursor: pointer; }
+        .current-page { color: red; font-weight: bold; }
+        img { width: 20px; height: 20px; cursor: pointer; }
+        .create-form input, .create-form select { margin: 5px; }
+        .create-section { margin-top: 20px; padding: 10px; border-top: 2px solid #ccc; }
+    </style>
 </head>
 <body>
+
 <h1>RPG admin panel</h1>
 <h2>Accounts list:</h2>
 
+<div>
+    <label for="count_per_page">Count per page:</label>
+    <select id="count_per_page" onchange="show_list(0)">
+        <option value="3">3</option>
+        <option value="5">5</option>
+        <option value="10">10</option>
+        <option value="20">20</option>
+    </select>
+</div>
+
+<table id="table_1">
+    <thead>
+    <tr>
+        <th>#</th>
+        <th>Name</th>
+        <th>Title</th>
+        <th>Race</th>
+        <th>Profession</th>
+        <th>Level</th>
+        <th>Birthday</th>
+        <th>Banned</th>
+        <th>Edit</th>
+        <th>Delete</th>
+    </tr>
+    </thead>
+    <tbody>
+    </tbody>
+</table>
+
+<div id="paging_buttons">Pages: </div>
+
+<div class="create-section">
+    <hr>
+    <h3>Create new account:</h3>
+    <div class="create-form">
+        <label>Name: <input type="text" id="input_name_new" maxlength="12"></label><br>
+        <label>Title: <input type="text" id="input_title_new" maxlength="30"></label><br>
+
+        <label>Race:
+            <select id="input_race_new">
+                <option value='HUMAN'>HUMAN</option>
+                <option value='DWARF'>DWARF</option>
+                <option value='ELF'>ELF</option>
+                <option value='GIANT'>GIANT</option>
+                <option value='ORC'>ORC</option>
+                <option value='TROLL'>TROLL</option>
+                <option value='HOBBIT'>HOBBIT</option>
+            </select>
+        </label><br>
+
+        <label>Profession:
+            <select id="input_profession_new">
+                <option value='WARRIOR'>WARRIOR</option>
+                <option value='ROGUE'>ROGUE</option>
+                <option value='SORCERER'>SORCERER</option>
+                <option value='CLERIC'>CLERIC</option>
+                <option value='PALADIN'>PALADIN</option>
+                <option value='NAZGUL'>NAZGUL</option>
+                <option value='WARLOCK'>WARLOCK</option>
+                <option value='DRUID'>DRUID</option>
+            </select>
+        </label><br>
+
+        <label>Level: <input type="number" id="input_level_new" min="0" max="100"></label><br>
+        <label>Birthday: <input type="date" id="input_birthday_new"></label><br>
+
+        <label>Banned:
+            <select id="input_banned_new">
+                <option value="false">false</option>
+                <option value="true">true</option>
+            </select>
+        </label><br>
+
+        <button onclick="create_account()">Create</button>
+    </div>
+</div>
+
+<script>
+    let currentPage = 0;
+    let pageSize = 3;
+
+    $(document).ready(function() {
+        show_list(0);
+    });
+
+    function show_list(page_number) {
+        if (page_number === null) page_number = currentPage;
+        currentPage = page_number;
+
+        pageSize = $("#count_per_page").val();
+        if (pageSize == null) pageSize = 3;
+
+        $('#table_1 tbody').html('');
+
+        let url = "/rest/players?pageNumber=" + page_number + "&pageSize=" + pageSize;
+
+        $.get(url, function(data) {
+            $.each(data, function(i, item) {
+                $('<tr>').html(
+                    '<td>' + item.id + '</td>' +
+                    '<td>' + item.name + '</td>' +
+                    '<td>' + item.title + '</td>' +
+                    '<td>' + item.race + '</td>' +
+                    '<td>' + item.profession + '</td>' +
+                    '<td>' + item.level + '</td>' +
+                    '<td>' + new Date(item.birthday).toLocaleDateString() + '</td>' +
+                    '<td>' + item.banned + '</td>' +
+                    '<td><img src="/img/edit.png" id="button_edit_' + item.id + '" onclick="edit_account(' + item.id + ')"></td>' +
+                    '<td><img src="/img/delete.png" id="button_delete_' + item.id + '" onclick="delete_account(' + item.id + ')"></td>'
+                ).appendTo('#table_1 tbody');
+            });
+        });
+
+        updatePagingButtons();
+    }
+
+    function updatePagingButtons() {
+        $.get("/rest/players/count", function(count) {
+            let pagesCount = Math.ceil(count / pageSize);
+            $('#paging_buttons').html('Pages: ');
+
+            for (let i = 0; i < pagesCount; i++) {
+                let btn = $('<button>' + (i + 1) + '</button>')
+                    .attr('id', "paging_button_" + i)
+                    .attr('onclick', "show_list(" + i + ")")
+                    .addClass('paging-button');
+
+                if (i === currentPage) {
+                    btn.addClass('current-page');
+                }
+                $('#paging_buttons').append(btn);
+            }
+        });
+    }
+
+    function delete_account(id) {
+        $.ajax({
+            url: "/rest/players/" + id,
+            type: 'DELETE',
+            success: function () {
+                show_list(currentPage);
+            }
+        });
+    }
+
+    function edit_account(id) {
+        $('#button_delete_' + id).hide();
+
+        let saveBtn = $('#button_edit_' + id);
+        saveBtn.attr('src', '/img/save.png');
+        saveBtn.attr('onclick', 'save_account(' + id + ')');
+
+        let tr = saveBtn.parent().parent();
+        let children = tr.children();
+        let currentName = children[1].innerHTML;
+        children[1].innerHTML = "<input id='input_name_" + id + "' type='text' value='" + currentName + "'>";
+
+        let currentTitle = children[2].innerHTML;
+        children[2].innerHTML = "<input id='input_title_" + id + "' type='text' value='" + currentTitle + "'>";
+
+        let currentRace = children[3].innerHTML;
+        children[3].innerHTML = getDropdownHtml(id, 'race', currentRace);
+
+        let currentProfession = children[4].innerHTML;
+        children[4].innerHTML = getDropdownHtml(id, 'profession', currentProfession);
+
+        let currentBanned = children[7].innerHTML;
+        children[7].innerHTML = getDropdownHtml(id, 'banned', currentBanned);
+    }
+
+    function save_account(id) {
+        let value_name = $("#input_name_" + id).val();
+        let value_title = $("#input_title_" + id).val();
+        let value_race = $("#select_race_" + id).val();
+        let value_profession = $("#select_profession_" + id).val();
+        let value_banned = $("#select_banned_" + id).val();
+
+        $.ajax({
+            url: "/rest/players/" + id,
+            type: 'POST',
+            dataType: 'json',
+            contentType: 'application/json; charset=utf-8',
+            data: JSON.stringify({
+                name: value_name,
+                title: value_title,
+                race: value_race,
+                profession: value_profession,
+                banned: value_banned
+            }),
+            success: function() {
+                show_list(currentPage);
+            }
+        });
+    }
+
+    function create_account() {
+        let value_name = $("#input_name_new").val();
+        let value_title = $("#input_title_new").val();
+        let value_race = $("#input_race_new").val();
+        let value_profession = $("#input_profession_new").val();
+        let value_level = $("#input_level_new").val();
+        let value_birthday = $("#input_birthday_new").val();
+        let value_banned = $("#input_banned_new").val();
+        let date = new Date(value_birthday).getTime();
+
+        $.ajax({
+            url: "/rest/players",
+            type: 'POST',
+            dataType: 'json',
+            contentType: 'application/json; charset=utf-8',
+            data: JSON.stringify({
+                name: value_name,
+                title: value_title,
+                race: value_race,
+                profession: value_profession,
+                level: parseInt(value_level),
+                birthday: date,
+                banned: value_banned === "true"
+            }),
+            success: function() {
+                $("#input_name_new").val("");
+                $("#input_title_new").val("");
+                $("#input_level_new").val("");
+                $("#input_birthday_new").val("");
+                show_list(currentPage);
+            }
+        });
+    }
+
+    function getDropdownHtml(id, type, currentValue) {
+        let options = "";
+        if (type === 'race') {
+            options = `
+                <option value='HUMAN'>HUMAN</option>
+                <option value='DWARF'>DWARF</option>
+                <option value='ELF'>ELF</option>
+                <option value='GIANT'>GIANT</option>
+                <option value='ORC'>ORC</option>
+                <option value='TROLL'>TROLL</option>
+                <option value='HOBBIT'>HOBBIT</option>
+            `;
+        } else if (type === 'profession') {
+            options = `
+                <option value='WARRIOR'>WARRIOR</option>
+                <option value='ROGUE'>ROGUE</option>
+                <option value='SORCERER'>SORCERER</option>
+                <option value='CLERIC'>CLERIC</option>
+                <option value='PALADIN'>PALADIN</option>
+                <option value='NAZGUL'>NAZGUL</option>
+                <option value='WARLOCK'>WARLOCK</option>
+                <option value='DRUID'>DRUID</option>
+            `;
+        } else if (type === 'banned') {
+            options = `
+                <option value='false'>false</option>
+                <option value='true'>true</option>
+            `;
+        }
+
+        return `<select id="select_${type}_${id}">${options}</select>`
+            .replace(`value='${currentValue}'`, `value='${currentValue}' selected`);
+    }
+</script>
 </body>
 </html>
